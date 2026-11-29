@@ -1,0 +1,39 @@
+/* Student Mini Project Styling */
+
+.block-container {
+    padding-top: 1.5rem;
+    padding-bottom: 2rem;
+    max-width: 1300px;
+}
+
+/* Increase Tab Size, Font, and Visibility */
+div[data-testid="stTabs"] button[data-baseweb="tab"] {
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    padding: 10px 20px !important;
+    min-height: 48px !important;
+    margin-right: 6px !important;
+    border-radius: 8px 8px 0 0 !important;
+    transition: all 0.2s ease-in-out !important;
+}
+
+/* Ensure inner text in Streamlit tab also gets the increased size */
+div[data-testid="stTabs"] button[data-baseweb="tab"] p {
+    font-size: 16px !important;
+    font-weight: 600 !important;
+    margin: 0 !important;
+}
+
+/* Tab list container */
+div[data-baseweb="tab-list"] {
+    gap: 4px !important;
+    border-bottom: 2px solid rgba(150, 150, 150, 0.25) !important;
+    padding-bottom: 2px !important;
+    overflow-x: auto !important;
+    flex-wrap: nowrap !important;
+}
+
+/* Tab hover effect */
+div[data-testid="stTabs"] button[data-baseweb="tab"]:hover {
+    background-color: rgba(255, 75, 75, 0.08) !important;
+}
