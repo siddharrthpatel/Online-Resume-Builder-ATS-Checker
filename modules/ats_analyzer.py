@@ -10,7 +10,7 @@ ACTION_VERBS = [
     "reduced", "increased", "achieved", "improved", "launched", "solved"
 ]
 
-# Cliché buzzwords that recruiters advice avoiding
+# Cliché buzzwords that recruiters advise avoiding
 CLICHE_WORDS = [
     "hardworking", "hard worker", "team player", "go-getter",
     "punctual", "perfectionist", "dynamic", "self-motivated"
@@ -18,15 +18,15 @@ CLICHE_WORDS = [
 
 # Common tech skills dictionary for JD matching
 TECH_WORDS = [
-    "python", "java", "c++", "javascript", "sql", "html", "css",
-    "django", "flask", "fastapi", "react", "node", "angular", "vue",
+    "python", "java", "c++", "c#", "javascript", "typescript", "php", "sql", "html", "css",
+    "django", "flask", "fastapi", "react", "node", "node.js", "angular", "vue", "streamlit",
     "postgresql", "mysql", "mongodb", "redis", "sqlite",
-    "git", "github", "docker", "aws", "linux", "rest", "api"
+    "git", "github", "docker", "aws", "gcp", "azure", "linux", "rest", "api", "apis"
 ]
 
 def get_tokens(text):
-    """Simple helper to extract lowercase words from text"""
-    return re.findall(r"\b[a-zA-Z0-9+#.-]+\b", text.lower())
+    """Simple helper to extract lowercase words and tech tokens like C++ or Node.js"""
+    return re.findall(r"[a-zA-Z0-9+#]+(?:[./-][a-zA-Z0-9+#]+)*", text.lower())
 
 def analyze_resume(resume, target_jd=""):
     """
@@ -157,10 +157,14 @@ def analyze_resume(resume, target_jd=""):
     else:
         warnings.append("Start your bullet points with action verbs (e.g., Developed, Built, Optimized).")
 
-    # Check quantifiable metrics (%, numbers, 10k, etc.)
+    # Check quantifiable metrics (%, numbers+, 10k, $, users, times)
     all_bullets_text = " ".join(bullets)
-    metrics = re.findall(r"(\b\d+%\b|\b\d+\+\b|\b\d+k\b|\$\d+|\b\d+\s*users\b|\b\d+\s*times\b)", all_bullets_text, re.I)
-    
+    metrics = re.findall(
+        r"(?<!\w)(\d+(?:\.\d+)?%|\d+\+|\d+k\+?|\$\d+(?:,\d+)*(?:\.\d+)?|\d+\s*(?:users|times|x|hours|days|months|years|projects))(?!\w)",
+        all_bullets_text,
+        re.I
+    )
+
     if len(metrics) >= 2:
         score += 10
         feedback.append(f"Quantifiable results found ({', '.join(metrics[:3])}).")
@@ -175,14 +179,14 @@ def analyze_resume(resume, target_jd=""):
 
     # 6. Formatting & Cliché check (10 Points)
     entire_text = (summary + " " + all_skills_text + " " + all_bullets_text).lower()
-    cliches_found = [c for c in CLICHE_WORDS if c in entire_text]
-    
-    if cliches_found:
-        score += 6
-        warnings.append(f"Try to replace generic buzzwords: {', '.join(cliches_found)}.")
-    else:
-        score += 10
-        feedback.append("No overused buzzwords detected.")
+    if entire_text.strip():
+        cliches_found = [c for c in CLICHE_WORDS if re.search(r"\b" + re.escape(c) + r"\b", entire_text)]
+        if cliches_found:
+            score += 6
+            warnings.append(f"Try to replace generic buzzwords: {', '.join(cliches_found)}.")
+        else:
+            score += 10
+            feedback.append("No overused buzzwords detected.")
 
     # Final score cap
     score = max(0, min(100, score))
@@ -200,14 +204,14 @@ def analyze_resume(resume, target_jd=""):
     # Optional Job Description Keyword Matcher
     jd_result = None
     if target_jd and target_jd.strip():
-        jd_words = set(get_tokens(target_jd))
+        jd_words = list(dict.fromkeys(get_tokens(target_jd)))
         # Remove simple stop words
-        stop_words = {"the", "and", "to", "of", "a", "in", "for", "is", "with", "as", "on", "at", "by", "this", "an", "be", "we", "you", "our", "are"}
-        filtered_jd = [w for w in jd_words if len(w) > 2 and w not in stop_words]
-        
+        stop_words = {"the", "and", "to", "of", "a", "in", "for", "is", "with", "as", "on", "at", "by", "this", "an", "be", "we", "you", "our", "are", "or"}
+        filtered_jd = [w for w in jd_words if (w in TECH_WORDS or len(w) > 2) and w not in stop_words]
+
         resume_tokens = set(get_tokens(entire_text))
         matched = [w for w in filtered_jd if w in resume_tokens]
-        missing = [w for w in filtered_jd if w not in resume_tokens and (w in TECH_WORDS or len(w) > 3)]
+        missing = [w for w in filtered_jd if w not in resume_tokens and (w in TECH_WORDS or len(w) >= 3)]
 
         match_pct = int((len(matched) / max(1, len(filtered_jd))) * 100) if filtered_jd else 0
 

@@ -10,7 +10,7 @@ def clean(text):
     replacements = {
         "\u2013": "-", "\u2014": "--", "\u2018": "'", "\u2019": "'",
         "\u201c": '"', "\u201d": '"', "\u2022": "-", "\u2026": "...",
-        "•": "-", "–": "-", "—": "--", "’": "'", "“": '"', "”": '"'
+        "•": "-", "–": "-", "—": "--", "’": "'", "‘": "'", "“": '"', "”": '"'
     }
     for old, new in replacements.items():
         text = text.replace(old, new)
@@ -20,7 +20,7 @@ class ResumePDF(FPDF):
     def __init__(self, template="Classic"):
         super().__init__(orientation="P", unit="mm", format="A4")
         self.template = template
-        
+
         # Configure fonts and margins based on template
         if template == "Compact":
             self.set_margins(14, 12, 14)
@@ -34,7 +34,7 @@ class ResumePDF(FPDF):
             self.font_family = "Helvetica"
             self.line_height = 4.3
             self.primary_color = (0, 86, 179)
-        else: # Classic
+        else:  # Classic
             self.set_margins(18, 16, 18)
             self.set_auto_page_break(auto=True, margin=15)
             self.font_family = "Times"
@@ -47,13 +47,36 @@ class ResumePDF(FPDF):
         self.set_font(self.font_family, "B", 10.5)
         self.set_text_color(*self.primary_color)
         self.cell(0, 5, clean(title.upper()), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-        
+
         # Line separator
         self.set_draw_color(200, 200, 200)
         self.set_line_width(0.3)
         y = self.get_y()
         self.line(self.get_x(), y, self.w - self.r_margin, y)
         self.ln(2)
+        self.set_text_color(30, 30, 30)
+
+    def write_row(self, left_text, right_text="", left_style="B", right_style="", right_color=(90, 90, 90), left_size=9, right_size=8.5):
+        """Prints a left/right header row without overlapping long text"""
+        usable_w = self.w - self.l_margin - self.r_margin
+        self.set_font(self.font_family, right_style, right_size)
+        right_w = self.get_string_width(right_text) + 4 if right_text else 0
+
+        self.set_font(self.font_family, left_style, left_size)
+        left_w = self.get_string_width(left_text)
+
+        if right_text and left_w + right_w <= usable_w:
+            self.cell(usable_w - right_w, self.line_height, left_text, align="L")
+            self.set_font(self.font_family, right_style, right_size)
+            self.set_text_color(*right_color)
+            self.cell(right_w, self.line_height, right_text, new_x=XPos.LMARGIN, new_y=YPos.NEXT, align="R")
+        else:
+            self.multi_cell(0, self.line_height, left_text, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
+            if right_text:
+                self.set_font(self.font_family, right_style, right_size)
+                self.set_text_color(*right_color)
+                self.cell(0, self.line_height - 0.5, right_text, new_x=XPos.LMARGIN, new_y=YPos.NEXT, align="L")
+
         self.set_text_color(30, 30, 30)
 
 def generate_pdf(resume, template_name="Classic"):
@@ -70,8 +93,8 @@ def generate_pdf(resume, template_name="Classic"):
     pdf = ResumePDF(template=template_name)
     pdf.add_page()
 
-    name = clean(p.get("name", "Your Name"))
-    title = clean(p.get("title", ""))
+    name = clean((p.get("name") or "").strip() or "Your Name")
+    title = clean((p.get("title") or "").strip())
 
     # Metadata
     pdf.set_title(f"{name} Resume")
@@ -82,7 +105,7 @@ def generate_pdf(resume, template_name="Classic"):
         pdf.set_font(pdf.font_family, "B", 18)
         pdf.set_text_color(*pdf.primary_color)
         pdf.cell(0, 7, name, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-        
+
         if title:
             pdf.set_font(pdf.font_family, "B", 11)
             pdf.set_text_color(80, 80, 80)
@@ -100,25 +123,28 @@ def generate_pdf(resume, template_name="Classic"):
     # Contacts list
     contacts = []
     for k in ["email", "phone", "location", "linkedin", "github", "portfolio"]:
-        val = p.get(k, "").strip()
-        if val: contacts.append(val)
-    
+        val = (p.get(k) or "").strip()
+        if val:
+            contacts.append(val)
+
     contact_str = clean(" | ".join(contacts))
-    pdf.set_font(pdf.font_family, "", 8.5)
-    pdf.set_text_color(100, 100, 100)
-    align = "L" if template_name == "Modern-minimal" else "C"
-    pdf.cell(0, 5, contact_str, new_x=XPos.LMARGIN, new_y=YPos.NEXT, align=align)
+    if contact_str:
+        pdf.set_font(pdf.font_family, "", 8.5)
+        pdf.set_text_color(100, 100, 100)
+        align = "L" if template_name == "Modern-minimal" else "C"
+        pdf.multi_cell(0, 4.5, contact_str, new_x=XPos.LMARGIN, new_y=YPos.NEXT, align=align)
     pdf.ln(1)
 
     # 2. Professional Summary
-    summary = clean(p.get("summary", "").strip())
+    summary = clean((p.get("summary") or "").strip())
     if summary:
         pdf.add_heading("Professional Summary")
         pdf.set_font(pdf.font_family, "", 9)
+        pdf.set_text_color(30, 30, 30)
         pdf.multi_cell(0, pdf.line_height, summary, new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
     # 3. Education
-    valid_edus = [e for e in edus if e.get("degree", "").strip()]
+    valid_edus = [e for e in edus if (e.get("degree") or "").strip()]
     if valid_edus:
         pdf.add_heading("Education")
         for ed in valid_edus:
@@ -128,26 +154,15 @@ def generate_pdf(resume, template_name="Classic"):
             year = clean(ed.get("year", ""))
             score = clean(ed.get("score", ""))
 
-            pdf.set_font(pdf.font_family, "B", 9)
-            pdf.cell(125, pdf.line_height, deg, align="L")
-            pdf.set_font(pdf.font_family, "", 8.5)
-            pdf.cell(0, pdf.line_height, year, new_x=XPos.LMARGIN, new_y=YPos.NEXT, align="R")
-
+            pdf.write_row(deg, year, left_style="B", right_style="", right_color=(90, 90, 90))
             coll_text = f"{coll}" + (f", {loc}" if loc else "")
-            pdf.set_font(pdf.font_family, "I", 8.5)
-            pdf.set_text_color(90, 90, 90)
-            if score:
-                pdf.cell(125, pdf.line_height - 0.5, coll_text, align="L")
-                pdf.set_font(pdf.font_family, "B", 8.5)
-                pdf.set_text_color(30, 30, 30)
-                pdf.cell(0, pdf.line_height - 0.5, f"Score: {score}", new_x=XPos.LMARGIN, new_y=YPos.NEXT, align="R")
-            else:
-                pdf.cell(0, pdf.line_height - 0.5, coll_text, new_x=XPos.LMARGIN, new_y=YPos.NEXT, align="L")
-            pdf.set_text_color(30, 30, 30)
+            score_text = f"Score: {score}" if score else ""
+            if coll_text or score_text:
+                pdf.write_row(coll_text, score_text, left_style="I", right_style="B", right_color=(30, 30, 30), left_size=8.5, right_size=8.5)
             pdf.ln(0.5)
 
     # 4. Skills
-    has_skills = any(skills.get(k, "").strip() for k in ["languages", "frameworks", "tools", "soft_skills"])
+    has_skills = any((skills.get(k) or "").strip() for k in ["languages", "frameworks", "tools", "soft_skills"])
     if has_skills:
         pdf.add_heading("Skills")
         category_list = [
@@ -157,7 +172,7 @@ def generate_pdf(resume, template_name="Classic"):
             ("Soft Skills", skills.get("soft_skills", ""))
         ]
         for label, val in category_list:
-            if val.strip():
+            if (val or "").strip():
                 pdf.set_font(pdf.font_family, "B", 8.5)
                 pdf.write(pdf.line_height, f"- {label}: ")
                 pdf.set_font(pdf.font_family, "", 8.5)
@@ -165,7 +180,7 @@ def generate_pdf(resume, template_name="Classic"):
         pdf.ln(1)
 
     # 5. Experience
-    valid_exps = [e for e in exps if e.get("role", "").strip()]
+    valid_exps = [e for e in exps if (e.get("role") or "").strip()]
     if valid_exps:
         pdf.add_heading("Work Experience")
         for e in valid_exps:
@@ -174,41 +189,30 @@ def generate_pdf(resume, template_name="Classic"):
             dur = clean(e.get("duration", ""))
             loc = clean(e.get("location", ""))
 
-            pdf.set_font(pdf.font_family, "B", 9)
-            pdf.cell(125, pdf.line_height, f"{role} - {comp}", align="L")
-            pdf.set_font(pdf.font_family, "", 8.5)
-            pdf.set_text_color(90, 90, 90)
-            pdf.cell(0, pdf.line_height, dur, new_x=XPos.LMARGIN, new_y=YPos.NEXT, align="R")
-            pdf.set_text_color(30, 30, 30)
+            header = f"{role} - {comp}" if comp else role
+            if loc:
+                header += f" ({loc})"
+            pdf.write_row(header, dur, left_style="B", right_style="", right_color=(90, 90, 90))
 
-            for line in e.get("details", "").split("\n"):
+            for line in (e.get("details") or "").split("\n"):
                 if line.strip():
                     pdf.set_font(pdf.font_family, "", 8.5)
                     pdf.multi_cell(0, pdf.line_height - 0.3, f"  - {clean(line.strip())}", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
             pdf.ln(1)
 
     # 6. Projects
-    valid_projs = [pr for pr in projs if pr.get("title", "").strip()]
+    valid_projs = [pr for pr in projs if (pr.get("title") or "").strip()]
     if valid_projs:
         pdf.add_heading("Projects")
         for pr in valid_projs:
-            title = clean(pr.get("title", ""))
+            title_txt = clean(pr.get("title", ""))
             tech = clean(pr.get("tech_stack", ""))
             link = clean(pr.get("link", ""))
 
-            pdf.set_font(pdf.font_family, "B", 9)
-            header_text = f"{title}" + (f" ({tech})" if tech else "")
-            pdf.cell(125, pdf.line_height, header_text, align="L")
+            header_text = f"{title_txt}" + (f" ({tech})" if tech else "")
+            pdf.write_row(header_text, link, left_style="B", right_style="I", right_color=(0, 86, 179), left_size=9, right_size=8)
 
-            if link:
-                pdf.set_font(pdf.font_family, "I", 8)
-                pdf.set_text_color(0, 86, 179)
-                pdf.cell(0, pdf.line_height, link, new_x=XPos.LMARGIN, new_y=YPos.NEXT, align="R")
-                pdf.set_text_color(30, 30, 30)
-            else:
-                pdf.cell(0, pdf.line_height, "", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
-
-            for line in pr.get("details", "").split("\n"):
+            for line in (pr.get("details") or "").split("\n"):
                 if line.strip():
                     pdf.set_font(pdf.font_family, "", 8.5)
                     pdf.multi_cell(0, pdf.line_height - 0.3, f"  - {clean(line.strip())}", new_x=XPos.LMARGIN, new_y=YPos.NEXT)
@@ -226,11 +230,11 @@ def generate_pdf(resume, template_name="Classic"):
 
     # 8. Optional Extra
     extra_items = []
-    if opt.get("languages_known", "").strip():
+    if (opt.get("languages_known") or "").strip():
         extra_items.append(f"Languages: {opt['languages_known'].strip()}")
-    if opt.get("extracurricular", "").strip():
+    if (opt.get("extracurricular") or "").strip():
         extra_items.append(f"Extracurricular: {opt['extracurricular'].strip()}")
-    if opt.get("publications", "").strip():
+    if (opt.get("publications") or "").strip():
         extra_items.append(f"Publications: {opt['publications'].strip()}")
 
     if extra_items:

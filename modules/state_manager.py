@@ -122,17 +122,21 @@ def init_state():
         st.session_state.resume = get_blank_resume()
     if "target_jd" not in st.session_state:
         st.session_state.target_jd = ""
+    if "form_version" not in st.session_state:
+        st.session_state.form_version = 0
 
 def load_sample():
     st.session_state.resume = get_sample_resume()
+    st.session_state.form_version = st.session_state.get("form_version", 0) + 1
 
 def reset_resume():
     st.session_state.resume = get_blank_resume()
+    st.session_state.form_version = st.session_state.get("form_version", 0) + 1
 
 def calculate_completeness(resume):
     """Calculates how much of the resume is filled in (0 to 100%)"""
     checks = []
-    
+
     # Check Personal details
     p = resume.get("personal", {})
     checks.append(bool(p.get("name", "").strip()))
